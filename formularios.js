@@ -592,7 +592,7 @@ async function redeForm() {
 function comecar() { ui.acesso = null; document.body.classList.remove('travado'); }
 const TELAS_NUVEM = {
   google: ['Entrar', () => `<p>Entre com o Google para abrir suas finanças. Os dados ficam no seu próprio Drive, e o app só enxerga os arquivos que ele criou.</p>${ui.aviso ? `<p class="erro" role="alert">${esc(ui.aviso)}</p>` : ''}<div class="form-fim">${botao('Entrar com o Google', 'entrar-google')}</div>`],
-  vazia: ['Vamos começar', () => `<p>Ainda não há dados no seu Drive. Se você já usa o app no computador, abra os Ajustes dele, clique em Baixar cópia e escolha esse arquivo aqui.</p><div class="form-fim">${botao('Começar do zero', 'comecar-zero', {}, 'claro')}${botao('Trazer meus dados', 'import-backup')}</div>`],
+  vazia: ['Vamos começar', () => `<p>Ainda não há dados no seu Drive. Se você já usa o app no computador, abra os Ajustes dele, clique em Baixar backup (.json) e escolha esse arquivo aqui.</p><div class="form-fim">${botao('Começar do zero', 'comecar-zero', {}, 'claro')}${botao('Trazer meus dados', 'import-backup')}</div>`],
   'outra-conta': ['Conta diferente', () => `<p>Este aparelho tem dados da conta <strong>${esc(Nuvem.conta())}</strong>. Para não misturar, entre com ela. Para usar outra conta, saia primeiro: isso apaga os dados guardados neste aparelho, não os do Drive.</p><div class="form-fim">${botao('Sair deste aparelho', 'sair', {}, 'claro')}${botao('Entrar com a conta certa', 'entrar-google')}</div>`],
   'sem-conexao': ['Sem conexão', () => `<p>Não consegui falar com o Google Drive. Confira a internet e tente de novo.</p><div class="form-fim">${botao('Tentar de novo', 'recarregar')}</div>`]
 };
