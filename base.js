@@ -294,16 +294,31 @@ async function load() {
   S = migrate(structuredClone(draft || baseline?.state || readLocal(LS_KEY) || defaultState()));
   if (draft) draft = structuredClone(S);
   // Com dados neste aparelho, abre na hora e conversa com o Drive depois.
-  if (Nuvem.on && (draft || baseline?.state)) return;
+  if (Nuvem.on && (draft || baseline?.state) && !semDados()) return;
   await syncState(true);
   if (Nuvem.on && ui.acesso === 'google' && !Nuvem.conhecida()) abrirDemo();
+  else if (Nuvem.on && !ui.acesso && ui.sync !== 'conflict' && semDados()) abrirDemo(true);
 }
+const semDados = () => !['transactions', 'recurrences', 'installments', 'futureIncomes', 'goals', 'wishes', 'investments'].some(k => S[k].length) && !Number(S.settings.balance) && !S.emergency.saved;
 // Vive só na memória: com ui.demo ligado, nada é gravado no aparelho nem no Drive.
-function abrirDemo() {
-  ui.demo = true; ui.acesso = null; ui.sync = 'demo';
+// 'visita' é quem ainda não entrou; 'conta' é quem entrou e ainda não tem nada. A conta real espera guardada em real.
+let real = null;
+function abrirDemo(conta = false) {
+  if (conta) real = { S, baseline, draft, sync: ui.sync };
+  clearTimeout(saveTimer);
+  ui.demo = conta ? 'conta' : 'visita'; ui.acesso = null; ui.sync = 'demo';
   baseline = draft = null;
   S = migrate(Demo.base(todayISO()));
   for (const [id, v] of Object.entries(Demo.LIMITES)) S.categories.find(c => c.id === id).budget = v;
+}
+
+// Volta para a conta de verdade antes de qualquer lançamento real.
+function sairDemo() {
+  if (ui.demo !== 'conta') return false;
+  ({ S, baseline, draft } = real); ui.sync = real.sync; real = null;
+  ui.demo = false; ui.imp = null; ui.tx = {}; ui.month = curMonth();
+  render(); syncState();
+  return true;
 }
 
 function save() {
@@ -401,7 +416,7 @@ async function syncState(initial = false) {
     // Sem a entrada do Google, quem já tem dados neste aparelho continua usando; o rascunho sobe depois.
     if (err.acesso === 'google' && (baseline?.state || draft)) { if (ui.sync !== 'conflict') ui.sync = 'google'; return; }
     if (ui.sync !== 'conflict') ui.sync = 'local';
-    if (Nuvem.on && initial && !err.acesso) err.acesso = 'sem-conexao';
+    if (Nuvem.on && initial && !err.acesso && !baseline?.state && !draft) err.acesso = 'sem-conexao';
     if (err.acesso && ui.acesso !== err.acesso) { ui.acesso = err.acesso; if (!initial) telaAcesso(); }
   } finally {
     syncing = false;
@@ -415,7 +430,7 @@ async function syncState(initial = false) {
 }
 
 function syncDetails() {
-  if (ui.demo) return toast('Estes dados são inventados e nada é salvo.', 'Usar os meus', () => Nuvem.entrar());
+  if (ui.demo) return toast('Estes dados são inventados e nada é salvo.', 'Usar os meus', () => sairDemo() || Nuvem.entrar());
   if (ui.sync === 'google') return Nuvem.entrar();
   if (ui.sync !== 'conflict') {
     if (ui.sync === 'local') toast(`Tentando sincronizar com o ${LUGAR}.`);

@@ -39,19 +39,35 @@ function linha(values) {
   return `<svg class="linha" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-/* A régua do mês: um traço por dia. A altura é o gasto do dia a dia; o losango marca conta fixa ou parcela. */
-function regua(m) {
-  const dias = M.porDia(m), hoje = todayISO();
-  const alvo = m === curMonth() ? M.podeGastar()?.porDia || 0 : 0;
-  const max = Math.max(1, alvo * 1.6, ...dias.map(d => d.livre));
-  return `<div class="regua" style="--n:${dias.length}" role="group" aria-label="Gasto de cada dia de ${monthLong(m)}">
-    ${alvo > 0 ? `<span class="alvo" style="bottom:calc(30px + ${(alvo / max) * 100}px)"></span>` : ''}
-    ${dias.map(d => {
-      const rot = `${fmtDate(d.date)}: ${brl(d.livre)} no dia a dia${d.marcado ? `, ${brl(d.marcado)} em contas e parcelas` : ''}`;
-      return `<button type="button" data-act="ver" data-f="${esc(JSON.stringify({ dia: d.date, grupo: 'pessoal' }))}" title="${S.settings.hide ? fmtDate(d.date) : rot}" aria-label="${rot}" class="${d.date === hoje ? 'hoje' : ''} ${d.futuro ? 'futuro' : ''}">
-        <i style="height:${d.livre > 0 ? Math.max(3, (d.livre / max) * 100) : 0}px"></i>
-        <b class="${d.marcado > 0 ? 'on' : ''}"></b><span>${d.dia === 1 || d.dia % 5 === 0 || d.date === hoje ? d.dia : ''}</span></button>`;
-    }).join('')}</div>`;
+/* A curva do mês: linha cheia é o que já saiu, tracejada é o ritmo que termina no teto, pontilhada é a previsão.
+   Cada dia é um botão que abre os lançamentos dele; o losango marca conta fixa ou parcela. */
+function curva(m) {
+  const e = M.evolucao(m), dias = M.porDia(m), hoje = todayISO();
+  const max = Math.max(1, e.teto, e.fecha, ...e.feito) * 1.08;
+  const x = d => d ? (d - .5) / e.dim * 100 : 0, y = v => 100 - Math.max(0, v) / max * 100;
+  const linha = (l, de = 0) => l.map((v, i) => `${i ? 'L' : 'M'}${x(de + i).toFixed(2)} ${y(v).toFixed(2)}`).join('');
+  const tem = e.feito.length > 1, d0 = e.upTo, v0 = e.feito[d0] || 0, dir = x(d0) > 50;
+  const ult = d0 < e.dim ? '' : ' fim';
+  return `<div class="curva${ult}" style="--n:${e.dim}" role="group" aria-label="Evolução do gasto em ${monthLong(m)}">
+    <div class="curva-area">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${tem ? `<path class="c-area" d="${linha(e.feito)}L${x(d0).toFixed(2)} 100L0 100Z"/>` : ''}
+        ${e.ideal ? `<path class="c-ideal" d="${linha(e.ideal)}"/>` : ''}
+        ${e.previsto ? `<path class="c-prev" d="${linha(e.previsto, d0)}"/>` : ''}
+        ${tem ? `<path class="c-feito" d="${linha(e.feito)}"/>` : ''}
+      </svg>
+      ${e.teto ? `<span class="c-teto" style="top:${y(e.teto).toFixed(2)}%">teto <span class="money">${brl(e.teto, 0)}</span></span>` : ''}
+      ${tem ? `<i class="c-ponto" style="left:${x(d0).toFixed(2)}%;top:${y(v0).toFixed(2)}%"></i>` : ''}
+      ${tem && e.folga !== null ? `<span class="c-folga ${e.folga < 0 ? 'ruim' : ''} ${dir ? 'esq' : ''} ${y(v0) > 62 ? 'cima' : ''}" style="left:${x(d0).toFixed(2)}%;top:${y(v0).toFixed(2)}%"><span class="money">${brl(Math.abs(e.folga), 0)}</span> ${e.folga < 0 ? 'acima' : 'abaixo'} do ritmo</span>` : ''}
+    </div>
+    ${dias.map((d, i) => {
+      const n = i + 1, total = n <= d0 ? `, ${brl(e.feito[n])} no mês` : '';
+      const rot = `${fmtDate(d.date)}: ${brl(d.livre)} no dia a dia${d.marcado ? `, ${brl(d.marcado)} em contas e parcelas` : ''}${total}`;
+      return `<button type="button" data-act="ver" data-f="${esc(JSON.stringify({ dia: d.date, grupo: 'pessoal' }))}" title="${S.settings.hide ? fmtDate(d.date) : rot}" aria-label="${S.settings.hide ? fmtDate(d.date) : rot}" class="${d.date === hoje ? 'hoje' : ''}">
+        <b class="${d.marcado > 0 ? 'on' : ''}"></b><span>${d.dia === 1 || (d.dia % 5 === 0 && !(m === curMonth() && Math.abs(n - d0) === 1)) || d.date === hoje ? d.dia : ''}</span></button>`;
+    }).join('')}</div>
+    <p class="curva-leg">${tem ? '<span><i></i>já gastou</span>' : ''}${e.ideal ? '<span><u></u>ritmo do teto</span>' : ''}${e.previsto ? '<span><u class="pt"></u>previsão</span>' : ''}<span><b></b>conta ou parcela</span></p>
+    ${e.previsto && e.fecha > 0 ? `<p class="curva-frase">No seu ritmo, ${monthLong(m).split(' ')[0]} fecha em ${money(e.fecha, 0)}${e.teto ? `, ${money(Math.abs(e.teto - e.fecha), 0)} ${e.fecha > e.teto ? 'acima' : 'abaixo'} do teto` : ''}.</p>` : ''}`;
 }
 
 /* ---------- avisos ---------- */
@@ -78,7 +94,7 @@ const avisoHtml = a => `<li><span>${a.t}</span>${botao(a.b[0], a.b[1], a.b[2], '
 function viewVisao() {
   const m = ui.month, atual = m === curMonth(), futuro = m > curMonth();
   if (!S.transactions.length && !S.recurrences.length) return bloco('', vazio('Comece pelo extrato do banco', 'Baixe o arquivo OFX ou CSV no site do banco e solte aqui. O app separa os gastos e pergunta só o que não souber.',
-    `<div class="linha-btn">${botao('Trazer extrato', 'ir', { go: 'extrato', tab: 'importar' })}${botao('Registrar um gasto', 'add', {}, 'claro')}</div>`), { cls: 'largo' });
+    `<div class="linha-btn">${botao('Trazer extrato', 'ir', { go: 'extrato', tab: 'importar' })}${botao('Registrar um gasto', 'add', {}, 'claro')}${Nuvem.on ? botao('Ver um exemplo', 'demo-ver', {}, 'claro') : ''}</div>`), { cls: 'largo' });
   const s = resumo(m), ant = M.anterior(m, opts(m)), inteiro = M.summary(m), p = atual ? M.podeGastar() : null;
   const lim = Number(S.settings.limit) || 0;
   let rot, grande, sub;
@@ -98,8 +114,7 @@ function viewVisao() {
     <p class="heroi-rot">${rot}</p>
     <p class="heroi-num money num">${brl(grande)}</p>
     <p class="heroi-sub">${sub}</p>
-    ${regua(m)}
-    <p class="regua-leg"><span><i></i>gasto do dia</span><span><b></b>conta ou parcela</span>${p && p.porDia > 0 ? '<span><u></u>quanto cabe por dia</span>' : ''}</p>
+    ${curva(m)}
     <dl class="heroi-pe">
       <div><dt>Gasto pessoal ${atual ? diaDoMes(m) : ''}</dt><dd>${num(s.spend, { grupo: 'pessoal' })}${lim ? `<small class="money">de ${brl(lim, 0)}</small>` : ''}</dd></div>
       ${atual || futuro ? `<div><dt>Ainda vence</dt><dd>${num(falta, { pendente: true, grupo: 'pessoal' })}</dd></div>` : `<div><dt>Sobrou no mês</dt><dd>${num(inteiro.net, {})}</dd></div>`}

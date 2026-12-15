@@ -276,6 +276,21 @@
       }
       return dias.map(d => ({ ...d, livre: reais(d.livre), marcado: reais(d.marcado), futuro: d.date > hoje() }));
     }
+    /* A curva do mês: feito é o gasto somado dia a dia; ideal é o caminho que termina no teto;
+       previsto soma as contas que ainda vencem e o seu gasto médio por dia. Na primeira semana o médio
+       vem do mês anterior, porque poucos dias ainda não dizem nada. */
+    function evolucao(m) {
+      const p = paceInfo(m), dias = porDia(m), soma = l => l.reduce((s, d) => s + cents(d.livre), 0);
+      const feito = p.cum.slice(0, p.upTo + 1), ideal = p.lim ? p.ideal : null;
+      let previsto = null;
+      if (p.upTo < p.dim) {
+        const ant = porDia(addMonths(curMonth(), -1)), meu = m === curMonth() && p.upTo >= 7;
+        const media = Math.max(0, meu ? soma(dias.slice(0, p.upTo)) / p.upTo : soma(ant) / ant.length);
+        let v = cents(p.spent); previsto = [reais(v)];
+        for (let d = p.upTo + 1; d <= p.dim; d++) { v += cents(dias[d - 1].marcado) + media; previsto.push(reais(Math.round(v))); }
+      }
+      return { dim: p.dim, upTo: p.upTo, teto: p.lim, feito, ideal, previsto, fecha: previsto ? previsto.at(-1) : p.spent, folga: ideal && p.upTo ? reais(cents(ideal[p.upTo]) - cents(p.spent)) : null };
+    }
     /* Quanto cabe por dia até o fim do mês, já descontadas as contas fixas e parcelas que ainda vencem.
        resta = o que sobra para hoje depois do que já foi gasto hoje. */
     function podeGastar() {
@@ -340,7 +355,7 @@
     return {
       recActive, recPaid, instPortion, instPaid, instTotalCents, instCentsThrough, instAmount, lines, summary, resumir, anterior, parte, origem,
       saldo, ancora, faturas, faturasSemCompras, ehPagamentoFatura, vencimento, avgVariable, avgFixedCost, reserva, aportes, investido, patrimonyTotal, reserveMonths,
-      projection, firstNegative, whenFits, paceInfo, porDia, podeGastar, mediaPorCategoria, planoMeta, retrato, isBiz
+      projection, firstNegative, whenFits, paceInfo, porDia, evolucao, podeGastar, mediaPorCategoria, planoMeta, retrato, isBiz
     };
   }
 

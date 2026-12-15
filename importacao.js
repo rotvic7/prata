@@ -6,6 +6,7 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 async function abrirArquivo(file) {
   if (!file) return;
+  if (file.name !== 'extrato-de-exemplo.csv') sairDemo(); // extrato de verdade vai para a conta de verdade
   try {
     const buf = await file.arrayBuffer();
     ui.imp = { arq: Extrato.lerArquivo(Extrato.decode(buf), file.name), op: {}, esc: {}, marca: {} };

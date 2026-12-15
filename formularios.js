@@ -103,6 +103,7 @@ const PLATAFORMAS = ['Meta Ads', 'Google Ads', 'TikTok Ads', 'Kwai Ads', 'Outra'
 
 /* ---------- lançamento rápido: valor, categoria, pronto ---------- */
 function rapido(pre = {}) {
+  sairDemo();
   const st = { kind: 'saida', date: defaultDate(), card: !!ui.cartao, ...pre };
   openModal('Novo lançamento', `<form id="rap" class="rap" novalidate>
       <div class="rap-linha"><div class="seg" role="group" aria-label="Tipo"><button type="button" data-k="saida">Gastei</button><button type="button" data-k="entrada">Recebi</button></div>
@@ -487,6 +488,7 @@ function rascunhos() {
   } catch { return []; }
 }
 function settingsForm() {
+  sairDemo();
   const st = S.settings, velhos = rascunhos();
   formModal({
     title: 'Ajustes', values: { name: S.profile.name, limit: st.limit || '', goalsMonthly: st.goalsMonthly || '', variableEstimate: st.variableEstimate ?? '', fixo: st.typeTargets.fixo, variavel: st.typeTargets.variavel, guardado: st.typeTargets.guardado, own: (st.ownNames || []).join(', ') },

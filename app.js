@@ -29,13 +29,18 @@ function pintarDemo(r) {
   const el = $('#demo'); el.hidden = !ui.demo;
   if (!ui.demo) return;
   const entrar = cls => botao('Entrar com o Google', 'entrar-google', {}, cls);
+  if (ui.demo === 'conta') {
+    el.className = 'faixa-demo conta';
+    el.innerHTML = `<p><b>Exemplo com dados inventados.</b> Sua conta ainda está vazia.</p><div class="linha-btn">${botao('Trazer meu extrato', 'demo-comecar', {}, 'peq')}${botao('Registrar um gasto', 'add', {}, 'peq claro')}</div>`;
+    return;
+  }
   el.className = r === 'visao' ? 'apres' : 'faixa-demo';
-  el.innerHTML = r === 'visao' ? `<div class="apres-txt"><p class="apres-marca">Prata, controle de gastos</p>
+  el.innerHTML = r === 'visao' ? `<div class="apres-txt"><div><p class="apres-marca">Prata, controle de gastos</p>
       <h2>Saiba quanto você pode gastar hoje</h2>
       <p>Traga o extrato do banco. O Prata separa os gastos, mostra as contas que ainda vencem e calcula quanto cabe por dia.</p>
-      ${ui.aviso ? `<p class="erro" role="alert">${esc(ui.aviso)}</p>` : ''}
-      <div class="linha-btn">${entrar('')}${botao('Testar com um extrato', 'demo-extrato', {}, 'claro')}</div>
-      <p class="nota">Gratuito. Seus dados ficam no seu Google Drive. <a href="privacidade.html">Privacidade</a></p></div>
+      ${ui.aviso ? `<p class="erro" role="alert">${esc(ui.aviso)}</p>` : ''}</div>
+      <div><div class="linha-btn">${entrar('')}${botao('Testar com um extrato', 'demo-extrato', {}, 'claro')}</div>
+      <p class="nota">Gratuito. Seus dados ficam no seu Google Drive. <a href="privacidade.html">Privacidade</a></p></div></div>
     <p class="apres-ex"><b>Abaixo é um exemplo.</b> A pessoa e os valores são inventados. Pode mexer em tudo, nada é salvo.</p>`
     : `<p><b>Exemplo com dados inventados.</b> Nada é salvo.</p>${entrar('peq')}`;
 }
@@ -145,6 +150,8 @@ const ACTIONS = {
   },
   'entrar-google'() { Nuvem.entrar(); },
   'demo-extrato'() { if (ui.demo) { window.scrollTo(0, 0); abrirArquivo(new File([Demo.extrato(todayISO())], 'extrato-de-exemplo.csv')); } },
+  'demo-comecar'() { sairDemo(); ui.tabs.extrato = 'importar'; irPara('extrato'); },
+  'demo-ver'() { if (semDados()) { abrirDemo(true); render(); window.scrollTo(0, 0); } },
   'comecar-zero'() { comecar(); render(); save(); },
   recarregar() { location.reload(); },
   async sair() {
@@ -213,6 +220,8 @@ const SUBMIT = [
   }]
 ];
 
+// Cadastro novo nunca entra no exemplo de quem já tem conta: seria perdido.
+const ehNovo = d => !d.id && /-new$|^(saldo-form|cartao-form|ads-ret|ads-verba|ads-proj|reserva-form|emergency)$/.test(d.act);
 function bind() {
   document.addEventListener('click', e => {
     const go = e.target.closest('[data-go]');
@@ -220,7 +229,7 @@ function bind() {
     const v = e.target.closest('[data-view]');
     if (v) { e.preventDefault(); if (v.dataset.view === 'transacoes') { ui.tx = {}; ui.txMax = 0; } irPara(v.dataset.view); return; }
     const a = e.target.closest('[data-act]');
-    if (a && ACTIONS[a.dataset.act]) { e.preventDefault(); ACTIONS[a.dataset.act](a.dataset, a); }
+    if (a && ACTIONS[a.dataset.act]) { e.preventDefault(); if (ehNovo(a.dataset)) sairDemo(); ACTIONS[a.dataset.act](a.dataset, a); }
   });
   document.addEventListener('change', e => { for (const [s, fn] of CHANGE) if (e.target.matches(s)) return fn(e.target); });
   document.addEventListener('submit', e => { for (const [s, fn] of SUBMIT) if (e.target.matches(s)) { e.preventDefault(); return fn(e.target); } });
