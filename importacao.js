@@ -49,6 +49,7 @@ function viewSoltar() {
       <div class="linha-btn">${f.revisar ? botao('Revisar agora', 'ir', { go: 'extrato', tab: 'revisar' }) : ''}${f.novas ? botao('Ver lançamentos', 'ver', { f: JSON.stringify({ importId: f.id }) }, 'claro') : ''}${f.novas ? botao('Desfazer', 'imp-del', { id: f.id }, 'claro') : ''}</div></section>` : ''}
     <label class="solte" id="solte"><input type="file" id="imp-file" ${/iP(hone|ad|od)/.test(navigator.userAgent) || navigator.standalone ? '' : 'accept=".ofx,.csv,.txt"'}>
       <b>Escolha o extrato ou solte aqui</b><span>OFX ou CSV, da conta ou do cartão. Nada é gravado antes de você conferir.</span></label>
+    ${ui.demo ? `<div class="linha-btn">${botao('Usar um extrato de exemplo', 'demo-extrato', {}, 'claro')}</div>` : ''}
     ${I.erro ? `<p class="erro" role="alert">${esc(I.nome)}: ${esc(I.erro)}</p>` : ''}
     <details class="ajuda"><summary>Onde baixar o arquivo</summary><p>No app ou site do banco, abra o extrato e procure Exportar, Baixar ou Salvar como. Se houver escolha, prefira OFX: ele traz um código por lançamento. Baixe também a fatura do cartão, para as compras aparecerem uma a uma.</p><p>O arquivo é lido neste aparelho. Nenhuma descrição ou valor vai para fora.</p></details>`;
 }

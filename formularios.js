@@ -499,7 +499,7 @@ function settingsForm() {
       { name: 'fixo', label: 'Alvo de gasto fixo, em %', type: 'number', min: 0 }, { name: 'variavel', label: 'Alvo de gasto variável, em %', type: 'number', min: 0 }, { name: 'guardado', label: 'Alvo guardado, em %', type: 'number', min: 0 }
     ],
     extra: `<div class="field full ajustes-mais"><h3>Conta e cartão</h3><div class="linha-btn">${botao('Saldo em conta', 'saldo-form', {}, 'peq claro')}${botao('Dias da fatura', 'cartao-form', {}, 'peq claro')}</div>
-      <h3>Seus dados</h3><div class="linha-btn">${botao('Cópias de segurança', 'copias', {}, 'peq claro')}${botao('Baixar cópia', 'export', {}, 'peq claro')}${botao('Usar arquivo de cópia', 'import-backup', {}, 'peq claro')}${Nuvem.on ? botao('Conta Google', 'rede', {}, 'peq claro') : botao('Abrir no celular', 'rede', {}, 'peq claro') + botao('Trazer do Builder Hub', 'import-old', {}, 'peq claro')}</div>
+      ${ui.demo ? '' : `<h3>Seus dados</h3><div class="linha-btn">${botao('Cópias de segurança', 'copias', {}, 'peq claro')}${botao('Baixar cópia', 'export', {}, 'peq claro')}${botao('Usar arquivo de cópia', 'import-backup', {}, 'peq claro')}${Nuvem.on ? botao('Conta Google', 'rede', {}, 'peq claro') : botao('Abrir no celular', 'rede', {}, 'peq claro') + botao('Trazer do Builder Hub', 'import-old', {}, 'peq claro')}</div>`}
       ${velhos.map((x, i) => botao(`Baixar rascunho de ${new Date(x.savedAt).toLocaleString('pt-BR')}`, 'rascunho', { i }, 'peq claro')).join('')}</div>`,
     onSubmit: o => {
       S.profile.name = o.name.trim() || 'Você';

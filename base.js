@@ -296,10 +296,19 @@ async function load() {
   // Com dados neste aparelho, abre na hora e conversa com o Drive depois.
   if (Nuvem.on && (draft || baseline?.state)) return;
   await syncState(true);
+  if (Nuvem.on && ui.acesso === 'google' && !Nuvem.conhecida()) abrirDemo();
+}
+// Vive só na memória: com ui.demo ligado, nada é gravado no aparelho nem no Drive.
+function abrirDemo() {
+  ui.demo = true; ui.acesso = null; ui.sync = 'demo';
+  baseline = draft = null;
+  S = migrate(Demo.base(todayISO()));
+  for (const [id, v] of Object.entries(Demo.LIMITES)) S.categories.find(c => c.id === id).budget = v;
 }
 
 function save() {
   S.patrimonyHistory[curMonth()] = M.patrimonyTotal();
+  if (ui.demo) return;
   draft = structuredClone(S);
   storeLocal();
   if (ui.sync !== 'conflict') ui.sync = 'pending';
@@ -308,6 +317,7 @@ function save() {
 }
 
 async function syncState(initial = false) {
+  if (ui.demo) return;
   if (syncing || (!initial && !draft && (!$('#modal').hidden || digitando()))) return;
   if (Nuvem.on && !initial && (ui.acesso || (document.hidden && !draft))) return;
   syncing = true;
@@ -405,6 +415,7 @@ async function syncState(initial = false) {
 }
 
 function syncDetails() {
+  if (ui.demo) return toast('Estes dados são inventados e nada é salvo.', 'Usar os meus', () => Nuvem.entrar());
   if (ui.sync === 'google') return Nuvem.entrar();
   if (ui.sync !== 'conflict') {
     if (ui.sync === 'local') toast(`Tentando sincronizar com o ${LUGAR}.`);
@@ -454,6 +465,7 @@ function paintSync() {
   const el = $('#sync-status');
   el.className = `sync ${ui.sync}`;
   const labels = {
+    demo: ['Dados de exemplo', 'Nada do que você mudar aqui é salvo.'],
     google: ['Entrar no Google', 'As mudanças estão neste aparelho. Entre para salvar no Drive.'],
     ok: [`Salvo no ${LUGAR}`, 'Clique para buscar atualizações.'],
     pending: ['Sincronizando…', `As alterações aguardam confirmação do ${LUGAR}.`],
@@ -463,7 +475,7 @@ function paintSync() {
   const [label, title] = labels[ui.sync];
   $('.sync-text', el).textContent = label;
   el.title = title;
-  $('#sync-mini').hidden = ui.sync === 'ok' || ui.sync === 'pending';
+  $('#sync-mini').hidden = ['ok', 'pending', 'demo'].includes(ui.sync);
   $('#sync-mini').textContent = label;
 }
 function commit(msg) { save(); render(); if (msg) toast(msg); }

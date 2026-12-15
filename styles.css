@@ -204,6 +204,13 @@ p.nota + .rev { margin-top: 12px; }
 .travado .lateral, .travado .barra-cel, .travado .topo-acoes { display: none; } .travado .principal { margin-left: 0; max-width: 560px; margin-inline: auto; } .entrar form { display: flex; gap: 8px; margin-top: 12px; }
 .barra-cel { display: none; }
 
+/* demonstração */
+.apres { margin-bottom: 24px; }
+.apres-txt { padding: 8px 0 24px; } .apres-txt > p { max-width: 60ch; text-wrap: pretty; } .apres-marca { color: var(--mudo); font-weight: 500; }
+.apres h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 600; letter-spacing: -.035em; line-height: 1.1; margin: 4px 0 12px; text-wrap: balance; } .apres .linha-btn { margin-bottom: 12px; } .apres .nota { font-size: 12.5px; }
+.apres-ex { padding: 12px 0; border-top: 1px solid var(--prata); border-bottom: 1px solid var(--prata); color: var(--tinta-2); } .apres-ex b, .faixa-demo b { color: var(--tinta); font-weight: 600; }
+.faixa-demo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--prata); color: var(--tinta-2); }
+
 @media (min-width: 1120px) {
   .duas { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .duas.iguais { grid-template-columns: 1fr 1fr; }
 }
@@ -234,3 +241,4 @@ button.num-link, button.link, .lista button.nome, a.link { padding-block: 10px; 
 @media (max-width: 400px) { .field .seg button { white-space: normal; line-height: 1.2; min-height: 44px; } }
 /* No iPhone, campo com letra menor que 16px faz a tela dar zoom sozinha. */
 @media (pointer: coarse) { input, select, textarea, .campo { font-size: 16px !important; } }
+.apres a { color: inherit; }

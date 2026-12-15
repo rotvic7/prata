@@ -166,5 +166,5 @@ const Nuvem = (() => {
     por(K.arq, null);
   }
   if (on && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
-  return { on, entrar, voltar, renovar, sair, ler: lerBase, gravar, copias: listarCopias, lerCopia, copiaAgora, separarDanificado, sobrando, conta: () => ler(K.conta)?.email || '', valido: () => !!valido() };
+  return { on, entrar, voltar, renovar, sair, ler: lerBase, gravar, copias: listarCopias, lerCopia, copiaAgora, separarDanificado, sobrando, conta: () => ler(K.conta)?.email || '', conhecida: () => !!ler(K.conta), valido: () => !!valido() };
 })();
