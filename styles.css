@@ -242,3 +242,4 @@ button.num-link, button.link, .lista button.nome, a.link { padding-block: 10px; 
 /* No iPhone, campo com letra menor que 16px faz a tela dar zoom sozinha. */
 @media (pointer: coarse) { input, select, textarea, .campo { font-size: 16px !important; } }
 .apres a { color: inherit; }
+.faixa-demo .btn.peq { min-height: 40px; }
