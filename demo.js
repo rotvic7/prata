@@ -24,13 +24,17 @@
     tx.push({ id: `tx_f${++n}`, source: 'manual', date: hoje, desc: 'Padaria Modelo', amount: 12.5, kind: 'saida', cat: 'mercado', account: '', addedAt: `${hoje}T11:00:00.000Z` });
     return {
       version: 3, profile: { name: 'Pessoa Fictícia' },
-      settings: { limit: 4300, balance: 1830.55, balanceDate: at(m0, 1), balanceAt: `${at(m0, 1)}T10:00:00.000Z`, goalsMonthly: 250, variableEstimate: null, hide: false, card: { closing: 28, due: 8 } },
+      settings: { limit: 4300, bankName: 'Banco Modelo', balance: 1830.55, balanceDate: at(m0, 1), balanceAt: `${at(m0, 1)}T10:00:00.000Z`, goalsMonthly: 250, variableEstimate: null, hide: false, card: { closing: 28, due: 8 } },
       transactions: tx, recurrences: recs,
       installments: [{ id: 'inst_n', name: 'Notebook', totalCents: 360000, count: 10, first: addMonths(m0, -3), day: 14, cat: 'compras' }],
       futureIncomes: [{ id: 'fut_p', name: 'Projeto do cliente fictício', amount: 1200, month: addMonths(m0, 1), status: 'previsto', note: '' }],
       goals: [{ id: 'goal_v', name: 'Viagem', target: 6000, saved: 1800, deadline: at(addMonths(m0, 9), 1), image: '', priority: true }, { id: 'goal_c', name: 'Curso', target: 900, saved: 900, deadline: '', image: '', priority: false }],
       wishes: [{ id: 'wish_f', name: 'Fone de ouvido', price: 480, parcels: 4, month: addMonths(m0, 2), status: 'lista', link: '' }],
-      emergency: { saved: 4200, targetMonths: 6 }, investments: [{ id: 'inv_c', name: 'CDB fictício', kind: 'Renda fixa', value: 3500 }],
+      emergency: { saved: 4200, targetMonths: 6 },
+      investments: [
+        { id: 'inv_c', tipo: 'cdb', name: 'CDB fictício', value: 3500, dentro: '' }, { id: 'inv_p', tipo: 'porquinho', name: 'Porquinho do Banco Modelo', value: 4200, dentro: 'reserva' },
+        { id: 'inv_a', tipo: 'corretora', name: 'Corretora Modelo', value: 1850, dentro: '' }, { id: 'inv_b', tipo: 'cripto', name: 'Cripto fictícia', value: 640, dentro: '' }
+      ],
       ads: { projetos: [{ id: 'proj_a', nome: 'Curso fictício' }, { id: 'proj_b', nome: 'Loja fictícia' }], retornos: [{ id: 'ret_1', valor: 620, date: at(m0, 8), projeto: 'proj_a', nota: '2 vendas' }] }
     };
   }

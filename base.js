@@ -72,7 +72,13 @@ const ICONS = {
   up: 'M12 19V5M5 12l7-7 7 7',
   down: 'M12 5v14M19 12l-7 7-7-7',
   alert: 'M12 3 2 21h20zM12 10v5M12 18h.01',
-  pin: 'M12 17v5M5 17h14l-2-5V4H7v8z'
+  pin: 'M12 17v5M5 17h14l-2-5V4H7v8z',
+  coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8v8M10 8h3a2 2 0 0 1 0 4h-3M10 12h3.5a2 2 0 0 1 0 4H10M11.5 6.5V8M11.5 16v1.5'
+};
+// Onde o dinheiro pode estar: [nome, ícone].
+const TIPOS_SALDO = {
+  conta: ['Conta corrente', 'card'], porquinho: ['Porquinho ou caixinha', 'shield'], cdb: ['CDB ou renda fixa', 'trend'], corretora: ['Corretora', 'briefcase'],
+  cripto: ['Cripto', 'coin'], dinheiro: ['Dinheiro vivo', 'wallet'], outro: ['Outro', 'dots']
 };
 const icon = (name, cls = '') => `<span class="ico ${cls}"><svg viewBox="0 0 24 24"><path d="${ICONS[name] || ICONS.dots}"/></svg></span>`;
 const svgi = name => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name]}"/></svg>`;
@@ -490,7 +496,8 @@ function paintSync() {
   const [label, title] = labels[ui.sync];
   $('.sync-text', el).textContent = label;
   el.title = title;
-  $('#sync-mini').hidden = ['ok', 'pending', 'demo'].includes(ui.sync);
+  $('#sync-mini').hidden = ui.sync === 'demo';
+  $('#sync-mini').className = `sync-mini ${ui.sync}`;
   $('#sync-mini').textContent = label;
 }
 function commit(msg) { save(); render(); if (msg) toast(msg); }

@@ -192,8 +192,22 @@
     }
     const reserva = () => { const e = S.emergency; const n = guardadoDepois('reserva', e.date, e.at); return { valor: reais(Math.max(0, cents(e.saved) + cents(n.valor))), informado: Number(e.saved) || 0, novos: n }; };
     const aportes = () => guardadoDepois('investimento', S.settings.investDate, S.settings.investAt);
-    const investido = () => reais(cents(sum(S.investments, i => i.value)) + cents(aportes().valor));
-    const patrimonyTotal = () => reais(cents(investido()) + cents(reserva().valor) + cents(sum(S.goals, g => g.saved)));
+    /* Saldos em bancos: cada item diz onde o dinheiro está. Conta corrente e dinheiro vivo ficam fora do patrimônio.
+       Item marcado como parte da reserva ou das metas não soma de novo: só aparece à parte o que ainda está sem banco. */
+    const foraDoPatrimonio = i => ['conta', 'dinheiro'].includes(i.tipo);
+    const parteDe = i => !foraDoPatrimonio(i) && ['reserva', 'metas'].includes(i.dentro) ? i.dentro : '';
+    const somaItens = f => cents(sum(S.investments.filter(f), i => i.value));
+    const investido = () => reais(somaItens(i => !foraDoPatrimonio(i) && !parteDe(i)) + cents(aportes().valor));
+    const semBanco = (parte, valor) => Math.max(0, cents(valor) - somaItens(i => parteDe(i) === parte));
+    function saldos() {
+      const conta = saldo().valor, ap = aportes();
+      const reservaResto = semBanco('reserva', reserva().valor), metasResto = semBanco('metas', sum(S.goals, g => g.saved));
+      const itens = [...S.investments].sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0));
+      return { conta, itens, aportes: ap, reserva: reais(reservaResto), metas: reais(metasResto), total: reais(cents(conta) + somaItens(() => true) + cents(ap.valor) + reservaResto + metasResto) };
+    }
+    // Reserva e metas pelo maior entre o informado e o que está nos bancos (o rendimento aparece primeiro no banco).
+    const guardado = () => ({ reserva: reais(somaItens(i => parteDe(i) === 'reserva') + cents(saldos().reserva)), metas: reais(somaItens(i => parteDe(i) === 'metas') + cents(saldos().metas)) });
+    const patrimonyTotal = () => { const s = saldos(); return reais(cents(s.total) - cents(s.conta) - somaItens(foraDoPatrimonio)); };
     const reserveMonths = () => { const f = avgFixedCost(); return f ? reserva().valor / f : 0; };
 
     /* Projeção de 12 meses: parte do saldo de hoje e só soma o que ainda não passou pela conta. */
@@ -354,7 +368,7 @@
 
     return {
       recActive, recPaid, instPortion, instPaid, instTotalCents, instCentsThrough, instAmount, lines, summary, resumir, anterior, parte, origem,
-      saldo, ancora, faturas, faturasSemCompras, ehPagamentoFatura, vencimento, avgVariable, avgFixedCost, reserva, aportes, investido, patrimonyTotal, reserveMonths,
+      saldo, ancora, faturas, faturasSemCompras, ehPagamentoFatura, vencimento, avgVariable, avgFixedCost, reserva, aportes, investido, saldos, guardado, parteDe, patrimonyTotal, reserveMonths,
       projection, firstNegative, whenFits, paceInfo, porDia, evolucao, podeGastar, mediaPorCategoria, planoMeta, retrato, isBiz
     };
   }

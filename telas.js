@@ -110,7 +110,7 @@ const avisoHtml = a => `<li><span>${a.t}</span>${botao(a.b[0], a.b[1], a.b[2], '
 function viewVisao() {
   const m = ui.month, atual = m === curMonth(), futuro = m > curMonth();
   if (!S.transactions.length && !S.recurrences.length) return bloco('', vazio('Comece pelo extrato do banco', 'Baixe o arquivo OFX ou CSV no site do banco e solte aqui. O app separa os gastos e pergunta só o que não souber.',
-    `<div class="linha-btn">${botao('Trazer extrato', 'ir', { go: 'extrato', tab: 'importar' })}${botao('Registrar um gasto', 'add', {}, 'claro')}${Nuvem.on ? botao('Ver um exemplo', 'demo-ver', {}, 'claro') : ''}</div>`), { cls: 'largo' });
+    `<div class="linha-btn">${botao('Trazer extrato', 'ir', { go: 'extrato', tab: 'importar' })}${botao('Registrar um gasto', 'add', {}, 'claro')}${Nuvem.on ? botao('Ver um exemplo', 'demo-ver', {}, 'claro') : ''}</div>`), { cls: 'largo' }) + blocoSaldos();
   const s = resumo(m), inteiro = M.summary(m), p = atual ? M.podeGastar() : null;
   const lim = Number(S.settings.limit) || 0, gasto = atual ? s.spend : inteiro.spend;
   let porDia;
@@ -145,10 +145,7 @@ function viewVisao() {
   }).join('')}</ul></div>` : vazio('Nenhum gasto ainda', 'Use o botão + ou traga o extrato.')}</section>`;
 
   const falta = Calculo.sum(M.lines(m).filter(l => l.virtual && l.kind === 'saida' && M.parte(l).grupo === 'pessoal' && l.date > todayISO()));
-  const contaHoje = bloco('Conta', `<dl class="par">
-      <div><dt>Saldo hoje</dt><dd><button type="button" class="num-link money num" data-act="saldo-ver">${brl(M.saldo().valor)}</button></dd></div>
-      ${atual || futuro ? `<div><dt>Ainda vence no mês</dt><dd>${num(falta, { pendente: true, grupo: 'pessoal' })}</dd></div>` : `<div><dt>Sobrou no mês</dt><dd>${num(inteiro.net, {})}</dd></div>`}
-    </dl>`);
+  const contaHoje = blocoSaldos({ max: 5, pe: `<dl class="soma">${atual || futuro ? `<div><dt>Ainda vence no mês</dt><dd>${num(falta, { pendente: true, grupo: 'pessoal' })}</dd></div>` : `<div><dt>Sobrou no mês</dt><dd>${num(inteiro.net, {})}</dd></div>`}</dl>` });
 
   const av = avisos();
   const pend = atual && av.length ? bloco('Resolver', `<ul class="avisos">${av.slice(0, ui.todosAvisos ? 99 : 3).map(avisoHtml).join('')}</ul>${av.length > 3 && !ui.todosAvisos ? `<button type="button" class="link" data-act="avisos-todos">Mostrar mais ${av.length - 3}</button>` : ''}`) : '';
@@ -168,6 +165,23 @@ function viewVisao() {
   return `<div class="abertura">${heroi}${distribuicao}</div><div class="duas ${esq ? 'iguais' : ''}">${esq ? `<div>${esq}</div>` : ''}<div>${contaHoje}${semana(atual)}${meta}</div></div>`;
 }
 function addDays(d, n) { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; }
+
+// Saldos em bancos: onde está cada dinheiro e quanto dá tudo somado.
+function blocoSaldos({ max = 99, pe = '' } = {}) {
+  const s = M.saldos(), semSaldo = !S.settings.bankName && !Number(S.settings.balance) && !M.saldo().movimentos.length;
+  const li = (ic, alvo, nome, obs, valor) => `<li>${icon(ic)}<button type="button" class="nome" ${alvo}>${nome}<small>${obs}</small></button>${valor}</li>`;
+  const L = [
+    semSaldo ? '' : li('card', 'data-act="saldo-ver"', esc(nomeConta()), S.settings.bankName ? 'Conta do dia a dia' : 'Atualiza com os lançamentos', money(s.conta)),
+    ...s.itens.map(i => { const [rot, ic] = TIPOS_SALDO[tipoSaldo(i)], p = M.parteDe(i);
+      return li(ic, `data-act="inv-edit" data-id="${esc(i.id)}"`, esc(i.name), `${esc(i.tipo ? rot : i.kind || 'Investimento')}${p ? `, ${p === 'reserva' ? 'da reserva' : 'das metas'}` : ''}${i.updated ? `, em ${fmtDate(i.updated)}` : ''}`, money(i.value)); }),
+    s.aportes.valor ? li('trend', `data-act="ver" data-f="${esc(JSON.stringify({ ids: s.aportes.itens.map(x => x.id) }))}"`, s.aportes.valor > 0 ? 'Aplicado depois' : 'Resgatado depois', 'Desde a última atualização', money(s.aportes.valor)) : '',
+    s.reserva ? li('shield', 'data-go="metas" data-tab="reserva"', 'Reserva de emergência', 'Sem banco informado', money(s.reserva)) : '',
+    s.metas ? li('star', 'data-go="metas" data-tab="metas"', 'Guardado em metas', 'Sem banco informado', money(s.metas)) : ''
+  ].filter(Boolean);
+  const vistos = L.length > max ? L.slice(0, max - 1) : L;
+  return bloco('Saldos em bancos', `${L.length ? `<p class="grande money num">${brl(s.total)}</p><p class="nota">Tudo somado hoje.</p><ul class="lista saldos">${vistos.join('')}</ul>${vistos.length < L.length ? `<button type="button" class="link" data-go="metas" data-tab="patrimonio">Ver todos os ${L.length}</button>` : ''}`
+    : '<p class="nota">Coloque o saldo de cada lugar: banco, porquinho, CDB, corretora, cripto ou dinheiro vivo.</p>'}${pe}`, { acao: botao('Adicionar', 'inv-new', {}, 'peq') });
+}
 
 // Últimos 7 dias contra os 7 anteriores.
 function semana(mostrar) {
@@ -436,12 +450,11 @@ function viewMetas() {
       ${conta('Ver a conta', [['Reserva informada', brl(r.informado)], ['Guardado ou retirado depois', `<button type="button" class="num-link money" data-act="ver" data-f="${esc(JSON.stringify({ ids: r.novos.itens.map(x => x.id) }))}">${brl(r.novos.valor)}</button>`], ['Reserva hoje', brl(r.valor), 'total'], ['Contas fixas e parcelas, média por mês', brl(f)], [`Alvo: ${t} meses`, brl(alvo), 'total']])}
       <div class="linha-btn">${botao('Atualizar reserva', 'reserve-edit')}</div>`);
   }
-  const ap = M.aportes(), hist = Object.keys(S.patrimonyHistory).sort().slice(-12);
+  const guardado = M.guardado(), hist = Object.keys(S.patrimonyHistory).sort().slice(-12);
   return topo + `<div class="duas"><div>${bloco('Patrimônio', `<p class="grande money num">${brl(M.patrimonyTotal())}</p>${linha(hist.map(k => S.patrimonyHistory[k]))}
-      <dl class="soma"><div><dt>Investimentos</dt><dd>${money(M.investido())}</dd></div><div><dt>Reserva</dt><dd>${money(M.reserva().valor)}</dd></div><div><dt>Metas</dt><dd>${money(Calculo.sum(S.goals, g => g.saved))}</dd></div></dl>
-      <p class="nota">Saldo da conta e verba de anúncios ficam fora daqui.</p>`)}</div>
-    <div>${bloco('Investimentos', `${S.investments.length ? `<ul class="lista">${S.investments.map(i => `<li><button type="button" class="nome" data-act="inv-edit" data-id="${i.id}">${esc(i.name)}<small>${esc(i.kind || 'Investimento')}${i.updated ? `, valor de ${fmtDate(i.updated)}` : ''}</small></button>${money(i.value)}</li>`).join('')}</ul>` : '<p class="nota">Cadastre CDB, Tesouro, ações ou cripto com o valor de hoje.</p>'}
-      ${ap.itens.length ? `<p class="nota">Mais ${num(ap.valor, { ids: ap.itens.map(x => x.id) })} aplicados ou resgatados depois da última atualização.</p>` : ''}`, { acao: botao('Adicionar', 'inv-new', {}, 'peq') })}</div></div>`;
+      <dl class="soma"><div><dt>Investimentos</dt><dd>${money(M.investido())}</dd></div><div><dt>Reserva</dt><dd>${money(guardado.reserva)}</dd></div><div><dt>Metas</dt><dd>${money(guardado.metas)}</dd></div></dl>
+      <p class="nota">Conta corrente, dinheiro vivo e verba de anúncios ficam fora daqui.</p>`)}</div>
+    <div>${blocoSaldos()}</div></div>`;
 }
 
 /* ---------- Projeção ---------- */

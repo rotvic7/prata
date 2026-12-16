@@ -28,18 +28,18 @@ function prenderTab(e) {
 }
 
 const optsHtml = (lista, v) => lista.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? 'selected' : ''}>${esc(b)}</option>`).join('');
-const segHtml = (nome, lista, v) => `<div class="seg" role="group">${lista.map(([a, b]) => `<button type="button" data-seg="${nome}" data-v="${esc(a)}" aria-pressed="${String(a) === String(v)}" class="${String(a) === String(v) ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>`;
+const segHtml = (nome, lista, v, cls = '') => `<div class="seg ${cls}" role="group">${lista.map(([a, b]) => `<button type="button" data-seg="${nome}" data-v="${esc(a)}" aria-pressed="${String(a) === String(v)}" class="${String(a) === String(v) ? 'on' : ''}">${esc(b)}</button>`).join('')}</div>`;
 
 function formModal({ title, fields, values = {}, submit = 'Salvar', onSubmit, onDelete, deleteLabel = 'Excluir', confirmar = 'Excluir? Não dá para desfazer.', extra = '' }) {
   openModal(title, `<form class="form" id="fm" novalidate>${fields.map(f => {
     const v = values[f.name] ?? f.value ?? '', id = `f-${f.name}`;
     let input;
     if (f.type === 'select') input = `<select class="campo" id="${id}" name="${f.name}">${optsHtml(f.options, v)}</select>`;
-    else if (f.type === 'seg') input = `<input type="hidden" name="${f.name}" value="${esc(v)}">${segHtml(f.name, f.options, v)}`;
+    else if (f.type === 'seg') input = `<input type="hidden" name="${f.name}" value="${esc(v)}">${segHtml(f.name, f.options, v, f.cls)}`;
     else if (f.type === 'checkbox') input = `<label class="check"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> <span>${esc(f.text || '')}</span></label>`;
     else if (f.type === 'textarea') input = `<textarea class="campo" id="${id}" name="${f.name}" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
     else if (f.type === 'money') input = `<input class="campo num" id="${id}" name="${f.name}" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${v === '' ? '' : esc(nf2.format(Number(v) || 0))}">`;
-    else input = `<input class="campo" id="${id}" type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" autocomplete="off" placeholder="${esc(f.placeholder || '')}" ${f.min != null ? `min="${f.min}"` : ''}>`;
+    else input = `<input class="campo" id="${id}" type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" autocomplete="off" placeholder="${esc(f.placeholder || '')}" ${f.min != null ? `min="${f.min}"` : ''} ${f.sugestoes ? `list="${id}-l"` : ''}>${f.sugestoes ? `<datalist id="${id}-l">${f.sugestoes.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
     return `<div class="field ${f.full ? 'full' : ''}" data-field="${f.name}">${f.label ? `<label for="${id}">${esc(f.label)}</label>` : ''}${input}${f.hint ? `<small>${f.hint}</small>` : ''}<em class="erro" hidden></em></div>`;
   }).join('')}${extra}
     <div class="form-fim">${onDelete ? `<button type="button" class="btn perigo" id="fm-del">${deleteLabel}</button>` : ''}<button type="button" class="btn claro" data-act="modal-close">Cancelar</button><button class="btn" type="submit">${submit}</button></div></form>`);
@@ -375,22 +375,39 @@ function wishForm(w = null) {
     onDelete: novo ? null : () => { S.wishes = S.wishes.filter(x => x.id !== w.id); commit('Desejo excluído.'); }
   });
 }
+// "Saldos em bancos": a lista mora em S.investments, para as bases antigas continuarem valendo.
+const BANCOS = ['Nubank', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Caixa', 'Santander', 'Inter', 'C6 Bank', 'PicPay', 'Mercado Pago', 'PagBank', 'BTG Pactual', 'XP', 'Rico', 'Binance', 'Mercado Bitcoin'];
+const tipoSaldo = i => TIPOS_SALDO[i.tipo] ? i.tipo : 'outro';
+const nomeConta = () => S.settings.bankName || 'Conta do dia a dia';
 function invForm(i = null) {
-  const novo = !i, ap = M.aportes();
+  const novo = !i, ap = M.aportes(), atual = M.saldo().valor, investe = o => !['conta', 'dinheiro'].includes(o.tipo);
+  // Sem banco informado, a primeira conta corrente pode ser a própria conta do dia a dia: evita contar duas vezes.
+  const perguntaConta = novo && !S.settings.bankName;
   formModal({
-    title: novo ? 'Novo investimento' : 'Atualizar investimento', values: i || {},
+    title: novo ? 'Adicionar saldo' : 'Atualizar saldo',
+    values: i ? { ...i, tipo: i.tipo || (/cripto|bitcoin/i.test(i.kind) ? 'cripto' : /renda fixa|cdb|tesouro/i.test(`${i.kind} ${i.name}`) ? 'cdb' : 'outro'), value: Math.abs(i.value), neg: i.value < 0 } : { tipo: 'conta', principal: true, dentro: '' },
     fields: [
-      { name: 'name', label: 'Nome', full: true, placeholder: 'ex.: CDB do banco', required: true },
-      { name: 'kind', label: 'Tipo', placeholder: 'Renda fixa, ações, cripto' }, { name: 'value', label: 'Valor hoje', type: 'money', required: true },
-      ...(ap.itens.length ? [{ name: 'inclui', type: 'checkbox', full: true, value: true, text: `Os valores cadastrados já incluem os ${brl(ap.valor)} aplicados depois` }] : [])
+      { name: 'tipo', label: 'Onde está o dinheiro', type: 'seg', cls: 'grade', full: true, options: Object.entries(TIPOS_SALDO).map(([k, [n]]) => [k, n]) },
+      { name: 'name', label: 'Nome do banco, corretora ou app', full: true, placeholder: 'ex.: Nubank', sugestoes: BANCOS, show: o => o.tipo !== 'dinheiro' },
+      { name: 'value', label: 'Saldo hoje', type: 'money', full: true },
+      { name: 'neg', type: 'checkbox', full: true, text: 'A conta está no negativo', show: o => o.tipo === 'conta' },
+      ...(perguntaConta ? [{ name: 'principal', type: 'checkbox', full: true, text: `É a conta que uso no dia a dia${atual ? `, que hoje marca ${brl(atual)} no app` : ''}`, hint: 'O app soma o que entra e desconta o que sai dela.', show: o => o.tipo === 'conta' }] : []),
+      { name: 'dentro', label: 'Esse dinheiro faz parte de', type: 'select', full: true, options: [['', 'Nenhuma das duas'], ['reserva', 'Minha reserva de emergência'], ['metas', 'Minhas metas']], hint: 'Assim o mesmo dinheiro não é somado duas vezes.', show: investe },
+      ...(ap.itens.length ? [{ name: 'inclui', type: 'checkbox', full: true, value: true, text: `Os saldos cadastrados já incluem os ${brl(ap.valor)} aplicados depois`, show: investe }] : [])
     ],
-    onSubmit: o => {
-      const data = { name: o.name.trim(), kind: o.kind.trim(), value: o.value, updated: todayISO() };
+    onSubmit: (o, erro) => {
+      const name = (o.name || '').trim() || (o.tipo === 'dinheiro' ? 'Dinheiro vivo' : '');
+      if (!name) { erro('name', 'Diga o nome do banco, da corretora ou do app.'); return false; }
+      if (Calculo.lerCentavos($('#f-value').value) == null) { erro('value', 'Digite um valor, como 1.250,00.'); return false; }
+      const value = (o.neg ? -1 : 1) * Math.abs(o.value);
+      if (o.principal) { S.settings.bankName = name; ancorarSaldo(value, todayISO()); commit('Saldo salvo.'); return; }
+      const data = { tipo: o.tipo, name, value, dentro: o.dentro || '', updated: todayISO() };
       if (novo) S.investments.push({ id: uid('inv'), ...data }); else Object.assign(S.investments.find(x => x.id === i.id), data);
       if (o.inclui) { S.settings.investDate = todayISO(); S.settings.investAt = agoraISO(); }
-      commit('Investimento salvo.');
+      commit('Saldo salvo.');
     },
-    onDelete: novo ? null : () => { S.investments = S.investments.filter(x => x.id !== i.id); commit('Investimento removido.'); }
+    confirmar: 'Excluir este saldo da lista? Os lançamentos continuam.',
+    onDelete: novo ? null : () => { S.investments = S.investments.filter(x => x.id !== i.id); commit('Saldo removido.'); }
   });
 }
 function reservaForm() {
@@ -453,7 +470,7 @@ function projetosForm() {
 function saldoVer() {
   const s = M.saldo(), t = { e: 0, s: 0 };
   for (const x of s.movimentos) t[x.kind === 'saida' ? 's' : 'e'] += Calculo.cents(x.amount);
-  openModal('Saldo em conta', `<dl class="soma"><div><dt>Saldo informado em ${fmtDate(s.ancora.data)}</dt><dd>${money(s.ancora.valor)}</dd></div><div><dt>Entrou depois</dt><dd>${money(t.e / 100)}</dd></div><div><dt>Saiu depois</dt><dd>- ${money(t.s / 100)}</dd></div><div class="total"><dt>Saldo hoje</dt><dd>${money(s.valor)}</dd></div></dl>
+  openModal(esc(nomeConta()), `<dl class="soma"><div><dt>Saldo informado em ${fmtDate(s.ancora.data)}</dt><dd>${money(s.ancora.valor)}</dd></div><div><dt>Entrou depois</dt><dd>${money(t.e / 100)}</dd></div><div><dt>Saiu depois</dt><dd>- ${money(t.s / 100)}</dd></div><div class="total"><dt>Saldo hoje</dt><dd>${money(s.valor)}</dd></div></dl>
     <p class="nota">Compra no cartão sai daqui só quando a fatura é paga.</p><div class="form-fim">${s.movimentos.length ? botao(`Ver ${s.movimentos.length} ${s.movimentos.length === 1 ? 'lançamento' : 'lançamentos'}`, 'ver', { f: JSON.stringify({ saldo: true }) }, 'claro') : ''}${botao('Corrigir saldo', 'saldo-form')}</div>`);
 }
 function ancorarSaldo(valor, data) {
@@ -462,11 +479,11 @@ function ancorarSaldo(valor, data) {
 }
 function saldoForm() {
   formModal({
-    title: 'Saldo da conta hoje', values: { v: M.saldo().valor }, fields: [{ name: 'neg', type: 'checkbox', full: true, value: M.saldo().valor < 0, text: 'A conta está no negativo' }, { name: 'v', label: 'Valor que aparece no banco agora', type: 'text', full: true, value: nf2.format(Math.abs(M.saldo().valor)), hint: 'A partir daqui, o app soma o que entrar e desconta o que sair.' }].reverse(),
+    title: 'Conta do dia a dia', values: { v: M.saldo().valor, banco: S.settings.bankName || '' }, fields: [{ name: 'banco', label: 'Banco (opcional)', full: true, placeholder: 'ex.: Nubank', sugestoes: BANCOS }, { name: 'neg', type: 'checkbox', full: true, value: M.saldo().valor < 0, text: 'A conta está no negativo' }, { name: 'v', label: 'Valor que aparece no banco agora', type: 'text', full: true, value: nf2.format(Math.abs(M.saldo().valor)), hint: 'A partir daqui, o app soma o que entrar e desconta o que sair.' }].reverse(),
     onSubmit: (o, erro) => {
       const c = Calculo.lerCentavos(o.v);
       if (c == null) { erro('v', 'Digite um valor, como 1.250,00.'); return false; }
-      ancorarSaldo((o.neg ? -1 : 1) * Math.abs(c) / 100, todayISO()); commit('Saldo confirmado.');
+      ancorarSaldo((o.neg ? -1 : 1) * Math.abs(c) / 100, todayISO()); S.settings.bankName = o.banco.trim(); commit('Saldo confirmado.');
     }
   });
   $('#f-v').value = nf2.format(Math.abs(M.saldo().valor)); $('#f-v').inputMode = 'decimal'; $('#f-v').select();
@@ -500,7 +517,7 @@ function settingsForm() {
       { name: 'own', label: 'Como seu nome aparece nas suas contas', full: true, placeholder: 'ex.: João Silva Souza', hint: 'Um Pix com esse nome vira transferência entre contas suas. Separe por vírgula.' },
       { name: 'fixo', label: 'Alvo de gasto fixo, em %', type: 'number', min: 0 }, { name: 'variavel', label: 'Alvo de gasto variável, em %', type: 'number', min: 0 }, { name: 'guardado', label: 'Alvo guardado, em %', type: 'number', min: 0 }
     ],
-    extra: `<div class="field full ajustes-mais"><h3>Conta e cartão</h3><div class="linha-btn">${botao('Saldo em conta', 'saldo-form', {}, 'peq claro')}${botao('Dias da fatura', 'cartao-form', {}, 'peq claro')}</div>
+    extra: `<div class="field full ajustes-mais"><h3>Conta e cartão</h3><div class="linha-btn">${botao('Conta do dia a dia', 'saldo-form', {}, 'peq claro')}${botao('Adicionar saldo', 'inv-new', {}, 'peq claro')}${botao('Dias da fatura', 'cartao-form', {}, 'peq claro')}</div>
       ${ui.demo ? '' : `<h3>Seus dados</h3><div class="linha-btn">${botao('Cópias de segurança', 'copias', {}, 'peq claro')}${botao('Baixar cópia', 'export', {}, 'peq claro')}${botao('Usar arquivo de cópia', 'import-backup', {}, 'peq claro')}${Nuvem.on ? botao('Conta Google', 'rede', {}, 'peq claro') : botao('Abrir no celular', 'rede', {}, 'peq claro') + botao('Trazer do Builder Hub', 'import-old', {}, 'peq claro')}</div>`}
       ${velhos.map((x, i) => botao(`Baixar rascunho de ${new Date(x.savedAt).toLocaleString('pt-BR')}`, 'rascunho', { i }, 'peq claro')).join('')}</div>`,
     onSubmit: o => {
