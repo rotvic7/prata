@@ -61,6 +61,14 @@ function render() {
   $('#view').innerHTML = v.tela();
   paintSync();
 }
+// As dicas do cartão preto trocam sozinhas, menos com o ponteiro ou o foco nelas e para quem pediu menos movimento.
+function proximaDica() {
+  const pe = $('.heroi-pe'); if (!pe) return;
+  const frases = $$('.dicas > span', pe), pontos = $$('.pontos i', pe);
+  ui.dica = ((ui.dica || 0) + 1) % frases.length;
+  for (const l of [frases, pontos]) l.forEach((x, i) => x.classList.toggle('on', i === ui.dica));
+}
+setInterval(() => { if (!document.hidden && $('#modal')?.hidden !== false && !$('.heroi-pe:is(:hover, :focus-visible)') && !matchMedia('(prefers-reduced-motion: reduce)').matches) proximaDica(); }, 8000);
 function irMes(m) { ui.month = m; for (const k of ['dia', 'de', 'ate']) delete ui.tx[k]; render(); }
 function irPara(v) { closeModal(); if (route() === v) { render(); window.scrollTo(0, 0); } else location.hash = v; }
 
@@ -84,6 +92,7 @@ const ACTIONS = {
   // Contas fixas mostra o mês inteiro; a lista aberta por ela também.
   ver(d) { const f = JSON.parse(d.f); if (route() === 'recorrencias') ui.base = 'mes'; if (f.m) ui.month = f.m; delete f.m; ui.tx = f; ui.txModo = 'lista'; ui.txMax = 0; irPara('transacoes'); },
   tab(d) { ui.tabs[d.scope] = d.scope === 'fluxo' ? Number(d.tab) : d.tab; render(); $(`[data-scope="${d.scope}"][data-tab="${d.tab}"]`)?.focus({ preventScroll: true }); },
+  dica: proximaDica,
   add() { rapido(); },
   menu() { openModal('Mais', `<nav class="nav folha">${Object.keys(VIEWS).filter(k => !['visao', 'transacoes', 'metas'].includes(k)).map(k => linkNav(k, S.transactions.filter(t => t.review).length)).join('')}<button type="button" data-act="settings">${navSvg('dots')}<span>Ajustes</span></button></nav>`); },
   settings: settingsForm, 'saldo-form': saldoForm, 'saldo-ver': saldoVer,

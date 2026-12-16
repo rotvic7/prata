@@ -39,35 +39,51 @@ function linha(values) {
   return `<svg class="linha" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-/* A curva do mês: linha cheia é o que já saiu, tracejada é o ritmo que termina no teto, pontilhada é a previsão.
-   Cada dia é um botão que abre os lançamentos dele; o losango marca conta fixa ou parcela. */
+/* A curva do mês: linha cheia é o que já saiu, tracejada é o ritmo que termina no teto. */
 function curva(m) {
-  const e = M.evolucao(m), dias = M.porDia(m), hoje = todayISO();
-  const max = Math.max(1, e.teto, e.fecha, ...e.feito) * 1.08;
-  const x = d => d ? (d - .5) / e.dim * 100 : 0, y = v => 100 - Math.max(0, v) / max * 100;
-  const linha = (l, de = 0) => l.map((v, i) => `${i ? 'L' : 'M'}${x(de + i).toFixed(2)} ${y(v).toFixed(2)}`).join('');
-  const tem = e.feito.length > 1, d0 = e.upTo, v0 = e.feito[d0] || 0, dir = x(d0) > 50;
-  const ult = d0 < e.dim ? '' : ' fim';
-  return `<div class="curva${ult}" style="--n:${e.dim}" role="group" aria-label="Evolução do gasto em ${monthLong(m)}">
-    <div class="curva-area">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        ${tem ? `<path class="c-area" d="${linha(e.feito)}L${x(d0).toFixed(2)} 100L0 100Z"/>` : ''}
-        ${e.ideal ? `<path class="c-ideal" d="${linha(e.ideal)}"/>` : ''}
-        ${e.previsto ? `<path class="c-prev" d="${linha(e.previsto, d0)}"/>` : ''}
-        ${tem ? `<path class="c-feito" d="${linha(e.feito)}"/>` : ''}
-      </svg>
-      ${e.teto ? `<span class="c-teto" style="top:${y(e.teto).toFixed(2)}%">teto <span class="money">${brl(e.teto, 0)}</span></span>` : ''}
-      ${tem ? `<i class="c-ponto" style="left:${x(d0).toFixed(2)}%;top:${y(v0).toFixed(2)}%"></i>` : ''}
-      ${tem && e.folga !== null ? `<span class="c-folga ${e.folga < 0 ? 'ruim' : ''} ${dir ? 'esq' : ''} ${y(v0) > 62 ? 'cima' : ''}" style="left:${x(d0).toFixed(2)}%;top:${y(v0).toFixed(2)}%"><span class="money">${brl(Math.abs(e.folga), 0)}</span> ${e.folga < 0 ? 'acima' : 'abaixo'} do ritmo</span>` : ''}
-    </div>
-    ${dias.map((d, i) => {
-      const n = i + 1, total = n <= d0 ? `, ${brl(e.feito[n])} no mês` : '';
-      const rot = `${fmtDate(d.date)}: ${brl(d.livre)} no dia a dia${d.marcado ? `, ${brl(d.marcado)} em contas e parcelas` : ''}${total}`;
-      return `<button type="button" data-act="ver" data-f="${esc(JSON.stringify({ dia: d.date, grupo: 'pessoal' }))}" title="${S.settings.hide ? fmtDate(d.date) : rot}" aria-label="${S.settings.hide ? fmtDate(d.date) : rot}" class="${d.date === hoje ? 'hoje' : ''}">
-        <b class="${d.marcado > 0 ? 'on' : ''}"></b><span>${d.dia === 1 || (d.dia % 5 === 0 && !(m === curMonth() && Math.abs(n - d0) === 1)) || d.date === hoje ? d.dia : ''}</span></button>`;
-    }).join('')}</div>
-    <p class="curva-leg">${tem ? '<span><i></i>já gastou</span>' : ''}${e.ideal ? '<span><u></u>ritmo do teto</span>' : ''}${e.previsto ? '<span><u class="pt"></u>previsão</span>' : ''}<span><b></b>conta ou parcela</span></p>
-    ${e.previsto && e.fecha > 0 ? `<p class="curva-frase">No seu ritmo, ${monthLong(m).split(' ')[0]} fecha em ${money(e.fecha, 0)}${e.teto ? `, ${money(Math.abs(e.teto - e.fecha), 0)} ${e.fecha > e.teto ? 'acima' : 'abaixo'} do teto` : ''}.</p>` : ''}`;
+  const e = M.evolucao(m);
+  const max = Math.max(1, e.teto, ...e.feito) * 1.08;
+  const x = d => d / e.dim * 100, y = v => 100 - Math.max(0, v) / max * 100;
+  const linha = l => l.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join('');
+  const tem = e.feito.length > 1, px = x(e.upTo).toFixed(2), topo = y(e.feito[e.upTo] || 0), py = topo.toFixed(2);
+  const lado = px > 70 ? 'esq' : px < 30 ? 'dir' : '';
+  return `<div class="curva" role="img" aria-label="Gasto acumulado em ${monthLong(m)}${e.teto ? ' contra o ritmo do teto' : ''}">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="c-sombra" gradientUnits="userSpaceOnUse" x1="0" y1="${py}" x2="0" y2="100"><stop stop-color="#d9dce1" stop-opacity=".34"/><stop offset="1" stop-color="#d9dce1" stop-opacity="0"/></linearGradient>
+      <linearGradient id="c-prata" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${Math.max(1, px)}" y2="0"><stop stop-color="#8d9199"/><stop offset=".6" stop-color="#e6e8eb"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+      ${e.ideal ? `<path class="c-ideal" d="${linha(e.ideal)}"/>` : ''}
+      ${tem ? `<path class="c-area" d="${linha(e.feito)}L${px} 100L0 100Z"/><path class="c-feito" d="${linha(e.feito)}"/>` : ''}
+    </svg>
+    ${tem ? `<i class="c-ponto" style="left:${px}%;top:${py}%"></i>` : ''}
+    ${tem && e.folga !== null ? `<span class="c-folga ${e.folga < 0 ? 'ruim' : ''} ${lado} ${topo > 62 ? 'cima' : ''}" style="left:${px}%;top:${py}%"><span class="money">${brl(Math.abs(e.folga), 0)}</span> ${e.folga < 0 ? 'acima' : 'abaixo'}</span>` : ''}
+  </div>`;
+}
+
+/* Frases curtas que se alternam no pé do cartão preto. */
+function dicas(m) {
+  const out = [], e = M.evolucao(m), p = m === curMonth() ? M.podeGastar() : null, nome = monthLong(m).split(' ')[0];
+  const b = (v, dec = 2) => `<b>${money(v, dec)}</b>`;
+  if (p && !p.passou && p.sobra > 0) out.push(p.resta >= 0 ? `Hoje ainda cabem ${b(p.resta)}.${p.hoje > 0 ? ` Já foram ${money(p.hoje)}.` : ''}` : `Hoje passou ${b(-p.resta)} do valor do dia.`);
+  if (p && e.previsto && e.fecha > 0) out.push(`No seu ritmo, ${nome} fecha em ${b(e.fecha, 0)}, ${money(Math.abs(e.teto - e.fecha), 0)} ${e.fecha > e.teto ? 'acima' : 'abaixo'} do teto.`);
+  const s = resumo(m), ant = M.anterior(m, opts(m));
+  if (ant.spend && m <= curMonth()) out.push(`Você gastou ${b(Math.abs(s.spend - ant.spend), 0)} a ${s.spend <= ant.spend ? 'menos' : 'mais'} que em ${monthLong(ant.m)}${ant.parcial ? ', até o mesmo dia' : ''}.`);
+  const ass = Calculo.sum(S.recurrences.filter(r => r.kind === 'saida' && r.cat === 'assinaturas' && recActive(r, curMonth())));
+  if (ass > 0) out.push(`Suas assinaturas somam ${b(ass)} por mês, ou ${money(ass * 12, 0)} no ano.`);
+  if (!Number(S.settings.limit)) out.unshift('Defina um teto em Ajustes para saber quanto cabe por dia.');
+  return out.length ? out : ['Tudo em ordem neste mês.'];
+}
+
+const CINZAS = ['#0a0a0b', '#3b3b41', '#62646b', '#8b8e95', '#b3b6bc', '#d5d7db', '#e9eaec'];
+function rosca(partes, total) {
+  const C = 2 * Math.PI * 100;
+  let anda = 0;
+  const arcos = partes.map(p => {
+    const len = total ? p.v / total * C : 0, vao = partes.length > 1 ? Math.min(3, len / 3) : 0;
+    const a = `<circle r="100" cx="120" cy="120" stroke="${p.cor}" stroke-dasharray="${(len - vao).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-anda).toFixed(2)}" transform="rotate(-90 120 120)"/>`;
+    anda += len; return a;
+  }).join('');
+  return `<div class="rosca"><svg viewBox="0 0 240 240" aria-hidden="true"><circle r="100" cx="120" cy="120" stroke="#f0f1f3"/>${arcos}</svg>
+    <p><span>Gasto total</span><b>${money(total, 0)}</b></p></div>`;
 }
 
 /* ---------- avisos ---------- */
@@ -95,40 +111,44 @@ function viewVisao() {
   const m = ui.month, atual = m === curMonth(), futuro = m > curMonth();
   if (!S.transactions.length && !S.recurrences.length) return bloco('', vazio('Comece pelo extrato do banco', 'Baixe o arquivo OFX ou CSV no site do banco e solte aqui. O app separa os gastos e pergunta só o que não souber.',
     `<div class="linha-btn">${botao('Trazer extrato', 'ir', { go: 'extrato', tab: 'importar' })}${botao('Registrar um gasto', 'add', {}, 'claro')}${Nuvem.on ? botao('Ver um exemplo', 'demo-ver', {}, 'claro') : ''}</div>`), { cls: 'largo' });
-  const s = resumo(m), ant = M.anterior(m, opts(m)), inteiro = M.summary(m), p = atual ? M.podeGastar() : null;
-  const lim = Number(S.settings.limit) || 0;
-  let rot, grande, sub;
-  if (p && p.passou > 0) { rot = 'O mês passou do teto em'; grande = p.passou; sub = `O teto é ${money(p.teto, 0)}. Cada gasto daqui até o fim do mês aumenta essa diferença.`; }
-  else if (p && p.sobra <= 0) { rot = 'Pode gastar hoje'; grande = 0; sub = 'As contas que ainda vencem já ocupam o resto do teto.'; }
-  else if (p) {
-    rot = p.resta >= 0 ? 'Pode gastar hoje' : 'Hoje passou do ritmo em'; grande = Math.abs(p.resta);
-    sub = `${money(p.porDia)} por dia até ${daysIn(m)}/${m.slice(5)}, já descontadas as contas que ainda vencem.${p.hoje > 0 ? ` Hoje já foram ${money(p.hoje)}.` : ''}`;
-  } else if (futuro) { rot = `Já marcado para ${monthLong(m)}`; grande = inteiro.spend; sub = 'Contas fixas e parcelas cadastradas.'; }
-  else {
-    rot = atual ? 'Gasto do mês até hoje' : `Gasto em ${monthLong(m)}`; grande = atual ? s.spend : inteiro.spend;
-    sub = lim ? (inteiro.spend <= lim ? `${money(lim - inteiro.spend)} abaixo do teto de hoje.` : `${money(inteiro.spend - lim)} acima do teto de hoje.`) : 'Defina um teto em Ajustes para saber quanto cabe por dia.';
-  }
-  const falta = Calculo.sum(M.lines(m).filter(l => l.virtual && l.kind === 'saida' && M.parte(l).grupo === 'pessoal' && l.date > todayISO()));
-  const sd = M.saldo();
+  const s = resumo(m), inteiro = M.summary(m), p = atual ? M.podeGastar() : null;
+  const lim = Number(S.settings.limit) || 0, gasto = atual ? s.spend : inteiro.spend;
+  let porDia;
+  if (p && p.passou > 0) porDia = `O mês passou <b>${money(p.passou)}</b> do teto`;
+  else if (p && p.sobra <= 0) porDia = 'As contas que ainda vencem já ocupam o resto do teto';
+  else if (p) porDia = `Mantenha os gastos em até <b>${money(p.porDia)}</b> por dia`;
+  else if (futuro) porDia = `Já marcado: <b>${money(inteiro.spend)}</b> em contas fixas e parcelas`;
+  else if (atual) porDia = 'Sem teto definido';
+  else porDia = lim ? `Fechou o mês <b>${money(Math.abs(lim - inteiro.spend))}</b> ${inteiro.spend <= lim ? 'abaixo' : 'acima'} do teto` : 'Mês fechado';
+  const D = dicas(m); ui.dica = (ui.dica || 0) % D.length;
   const heroi = `<section class="heroi">
-    <p class="heroi-rot">${rot}</p>
-    <p class="heroi-num money num">${brl(grande)}</p>
-    <p class="heroi-sub">${sub}</p>
+    <span class="h-orbe" aria-hidden="true"></span>
+    <span class="h-vidro" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></span>
+    <h2 class="rotulo">Gastos no mês</h2>
+    <p class="heroi-valor"><button type="button" class="heroi-num money num" data-act="ver" data-f="${esc(JSON.stringify({ grupo: 'pessoal' }))}">${brl(gasto)}</button>${lim ? ` <span class="de money num">/ ${brl(lim, 0)}</span>` : ''}</p>
     ${curva(m)}
-    <dl class="heroi-pe">
-      <div><dt>Gasto pessoal ${atual ? diaDoMes(m) : ''}</dt><dd>${num(s.spend, { grupo: 'pessoal' })}${lim ? `<small class="money">de ${brl(lim, 0)}</small>` : ''}</dd></div>
-      ${atual || futuro ? `<div><dt>Ainda vence</dt><dd>${num(falta, { pendente: true, grupo: 'pessoal' })}</dd></div>` : `<div><dt>Sobrou no mês</dt><dd>${num(inteiro.net, {})}</dd></div>`}
-      <div><dt>Saldo em conta hoje</dt><dd><button type="button" class="num-link money num" data-act="saldo-ver">${brl(sd.valor)}</button></dd></div>
-    </dl></section>`;
+    <p class="por-dia">${porDia}</p>
+    <button type="button" class="heroi-pe" data-act="dica" aria-label="Próxima dica"${D.length > 1 ? '' : ' disabled'}>
+      <span class="dicas">${D.map((t, i) => `<span class="${i === ui.dica ? 'on' : ''}">${t}</span>`).join('')}</span>
+      ${D.length > 1 ? `<span class="pontos" aria-hidden="true">${D.map((_, i) => `<i class="${i === ui.dica ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+    </button></section>`;
 
-  const cats = Object.entries(s.byCat).filter(([id, v]) => ehPessoal(id) && Math.abs(v) >= 0.005).sort((a, b) => b[1] - a[1]);
-  const cresceu = cats.map(([id, v]) => [id, v - (ant.byCat[id] || 0)]).sort((a, b) => b[1] - a[1])[0];
-  const frase = ant.spend && !futuro ? `<p class="frase">${atual && ui.base === 'hoje' ? 'Até hoje' : 'No mês'} você gastou ${money(Math.abs(s.spend - ant.spend), 0)} a ${s.spend <= ant.spend ? 'menos' : 'mais'} que em ${monthLong(ant.m)}${ant.parcial ? ' no mesmo dia' : ''}.${cresceu && cresceu[1] > 1 ? ` O que mais cresceu foi ${esc(catName(cresceu[0]).toLowerCase() === 'ifood' ? 'iFood' : catName(cresceu[0]))}, ${money(cresceu[1], 0)} a mais.` : ''}</p>` : '';
-  const maior = cats[0]?.[1] || 1;
-  const ondeFoi = bloco('Para onde foi', frase + (cats.length ? `<ul class="lista">${cats.slice(0, 7).map(([id, v]) => {
-    const c = cat(id), b = c?.budget || 0;
-    return `<li class="cat"><span class="nome">${esc(catName(id))}${b ? `<small class="${v > b ? 't-bad' : ''}">${v > b ? `passou ${brl(v - b, 0)}` : `restam ${brl(b - v, 0)}`} de <span class="money">${brl(b, 0)}</span></small>` : ''}</span>${barra(v, b || maior, b ? '' : 'parte')}${num(v, { cat: id })}</li>`;
-  }).join('')}</ul>${cats.length > 7 ? `<button type="button" class="link" data-go="categorias">Ver as ${cats.length} categorias</button>` : ''}` : vazio('Nenhum gasto ainda', 'Use o botão + ou traga o extrato.')));
+  const cats = Object.entries(s.byCat).filter(([id, v]) => ehPessoal(id) && v >= 0.005).sort((a, b) => b[1] - a[1]);
+  const partes = cats.slice(0, cats.length === 7 ? 7 : 6).map(([id, v], i) => ({ id, v, cor: CINZAS[i] }));
+  const resto = cats.slice(partes.length);
+  if (resto.length) partes.push({ v: Calculo.sum(resto, x => x[1]), cor: CINZAS[6], n: resto.length });
+  const soma = Calculo.sum(partes, x => x.v);
+  const distribuicao = `<section class="bloco distrib"><header><h2 class="rotulo">Distribuição de gastos</h2><button type="button" class="link" data-go="categorias">Categorias</button></header>
+    ${partes.length ? `<div class="distrib-corpo">${rosca(partes, soma)}<ul>${partes.map(x => {
+    const c = x.id ? cat(x.id) : null, lm = c?.budget || 0;
+    return `<li><button type="button" ${x.id ? `data-act="ver" data-f="${esc(JSON.stringify({ cat: x.id }))}"` : 'data-go="categorias"'}><i style="background:${x.cor}"></i>${icon(c?.icon || 'dots')}<span class="nome">${x.id ? esc(catName(x.id)) : `Outras ${x.n}`} <em>${Math.round(pct(x.v, soma))}%</em></span><span class="val ${lm && x.v > lm ? 't-bad' : ''}">${money(x.v)}${lm ? `<small class="money">de ${brl(lm, 0)}</small>` : ''}</span></button></li>`;
+  }).join('')}</ul></div>` : vazio('Nenhum gasto ainda', 'Use o botão + ou traga o extrato.')}</section>`;
+
+  const falta = Calculo.sum(M.lines(m).filter(l => l.virtual && l.kind === 'saida' && M.parte(l).grupo === 'pessoal' && l.date > todayISO()));
+  const contaHoje = bloco('Conta', `<dl class="par">
+      <div><dt>Saldo hoje</dt><dd><button type="button" class="num-link money num" data-act="saldo-ver">${brl(M.saldo().valor)}</button></dd></div>
+      ${atual || futuro ? `<div><dt>Ainda vence no mês</dt><dd>${num(falta, { pendente: true, grupo: 'pessoal' })}</dd></div>` : `<div><dt>Sobrou no mês</dt><dd>${num(inteiro.net, {})}</dd></div>`}
+    </dl>`);
 
   const av = avisos();
   const pend = atual && av.length ? bloco('Resolver', `<ul class="avisos">${av.slice(0, ui.todosAvisos ? 99 : 3).map(avisoHtml).join('')}</ul>${av.length > 3 && !ui.todosAvisos ? `<button type="button" class="link" data-act="avisos-todos">Mostrar mais ${av.length - 3}</button>` : ''}`) : '';
@@ -144,7 +164,8 @@ function viewVisao() {
     meta = bloco(esc(g.name), `<p class="meta-linha">${money(g.saved, 0)} <span class="nota">de ${money(g.target, 0)}</span></p>${barra(g.saved, g.target, 'prata')}
       <p class="nota">${fraseMeta(pl)}</p>`, { acao: '<button type="button" class="link" data-go="metas" data-tab="metas">Ver plano</button>' });
   }
-  return `<div class="duas"><div>${heroi}${ondeFoi}</div><div>${pend}${vence}${semana(atual)}${meta}</div></div>`;
+  const esq = pend + vence;
+  return `<div class="abertura">${heroi}${distribuicao}</div><div class="duas ${esq ? 'iguais' : ''}">${esq ? `<div>${esq}</div>` : ''}<div>${contaHoje}${semana(atual)}${meta}</div></div>`;
 }
 function addDays(d, n) { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; }
 
